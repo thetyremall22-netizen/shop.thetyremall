@@ -115,7 +115,29 @@ export function trackPurchase(p: PendingPurchase, totalCents: number) {
   const value = rand(totalCents);
   gtag("event", "purchase", { transaction_id: p.ref, currency: "ZAR", value, items: items(p.items) });
   gtag("event", "conversion", { send_to: ADS_PURCHASE, transaction_id: p.ref, currency: "ZAR", value });
+  // Google Tag Manager (GTM-TFDH3XL8): the same sale as a standard dataLayer
+  // event, so a GTM tag can use it. In GTM: trigger = Custom Event "purchase";
+  // Data Layer Variables "ecommerce.transaction_id" (order ID, e.g. TTM-1145)
+  // and "ecommerce.value" (order total in rand, incl. delivery and discounts) —
+  // or the flat "order_id" / "order_value". Map them to the Google Ads
+  // Conversion Tracking tag's Transaction ID and Conversion Value (currency ZAR).
+  // Sent once per order, only after the payment is confirmed.
+  dataLayerPush({ ecommerce: null }); // clear any earlier ecommerce data
+  dataLayerPush({
+    event: "purchase",
+    order_id: p.ref, order_value: value, currency: "ZAR",
+    ecommerce: { transaction_id: p.ref, value, currency: "ZAR", items: items(p.items) },
+  });
   markSent(p.ref);
+}
+
+/** Push a plain object to the dataLayer for Google Tag Manager (real shop only). */
+function dataLayerPush(obj: Record<string, unknown>) {
+  if (!ANALYTICS_ENABLED || typeof window === "undefined") return;
+  if (!/(^|\.)thetyremall\.co\.za$/.test(window.location.hostname)) return;
+  const w = window as unknown as { dataLayer?: unknown[] };
+  w.dataLayer = w.dataLayer || [];
+  w.dataLayer.push(obj);
 }
 
 // ---- more shop steps -----------------------------------------------------------

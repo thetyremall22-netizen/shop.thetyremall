@@ -9,6 +9,7 @@ import {
 import { ProductCard, ProductRailCard } from "@/components/ProductCard";
 import { TyreWheelSearch } from "@/components/TyreWheelSearch";
 import { Hero } from "@/components/Hero";
+import { BlackNovemberDealz } from "@/components/BlackNovemberDealz";
 import { Reveal } from "@/components/Reveal";
 import { AnimatedRating } from "@/components/AnimatedRating";
 import { RotatingReviews } from "@/components/RotatingReviews";
@@ -60,6 +61,9 @@ export default async function Home() {
       {/* Who The Tyre Mall is + the site search, for Google (schema.org). */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(siteLd) }} />
       <Hero image={home.hero.image} />
+
+      {/* ============ BLACK NOVEMBER PROMO (hides itself after 30 Nov 2026) ============ */}
+      <BlackNovemberDealz />
 
       {/* ============ DUAL SEARCH ============ */}
       <section className="container-x relative z-10 -mt-4 py-8">

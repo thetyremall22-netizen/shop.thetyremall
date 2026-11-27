@@ -5,14 +5,13 @@ import Link from "next/link";
 
 // Black November 2026 promo, shown on the home page just under the hero: a
 // carousel of deal posters — three per line on computers, two on tablets, one
-// per line on phones. It slides on its own (pauses while the shopper hovers,
-// touches or uses the arrows / dots, and for anyone who prefers reduced
-// motion), can be swiped or clicked through, and every poster opens the
-// Black November deals page. Hides itself after the deal ends (posters say
-// "Valid until 30 Nov") — end of 30 Nov 2026, South African time.
-const ENDS_AT = Date.parse("2026-11-30T23:59:59+02:00");
+// per line on phones. It slides on its own every 3 seconds (pausing briefly
+// after the shopper swipes or uses the arrows / dots), can be swiped or
+// clicked through, and every poster opens the Black November deals page.
+// Hides itself after the deal ends: extended to the end of 7 Dec 2026, SA time.
+const ENDS_AT = Date.parse("2026-12-07T23:59:59+02:00");
 const HREF = "/black-november-deals";
-const AUTO_MS = 4500;
+const AUTO_MS = 3000;
 
 interface Poster { base: string; big: number; alt: string }
 const POSTERS: Poster[] = [
@@ -28,7 +27,6 @@ export function BlackNovemberDealz() {
   const sectionRef = useRef<HTMLElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const pausedUntil = useRef(0);
-  const hovering = useRef(false);
   const [pos, setPos] = useState(0);
   const [positions, setPositions] = useState(POSTERS.length);
 
@@ -73,9 +71,8 @@ export function BlackNovemberDealz() {
 
   // Autoplay.
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const id = window.setInterval(() => {
-      if (hovering.current || Date.now() < pausedUntil.current || document.hidden) return;
+      if (Date.now() < pausedUntil.current || document.hidden) return;
       const m = measure();
       if (!m) return;
       goTo(Math.round(m.t.scrollLeft / m.step) + 1);
@@ -83,7 +80,7 @@ export function BlackNovemberDealz() {
     return () => window.clearInterval(id);
   }, [goTo, measure]);
 
-  const pauseAWhile = () => { pausedUntil.current = Date.now() + 10_000; };
+  const pauseAWhile = () => { pausedUntil.current = Date.now() + 6000; };
   const step = (d: number) => { pauseAWhile(); goTo(pos + d); };
 
   return (
@@ -94,8 +91,6 @@ export function BlackNovemberDealz() {
 
       <div
         className="relative mx-auto mt-6 max-w-[420px] sm:max-w-5xl lg:max-w-6xl"
-        onMouseEnter={() => { hovering.current = true; }}
-        onMouseLeave={() => { hovering.current = false; }}
         onTouchStart={pauseAWhile}
         onFocusCapture={pauseAWhile}
       >

@@ -22,7 +22,7 @@ export default async function AdminSettings() {
       <div className="mt-6 max-w-3xl">
         <SettingsForm initial={settings} />
 
-        <DataExportPanel items={Object.entries(DATASETS).map(([key, d]) => ({ key, label: d.label, desc: d.desc }))} />
+        <DataExportPanel items={Object.entries(DATASETS).filter(([, d]) => d.zip).map(([key, d]) => ({ key, label: d.label, desc: d.desc, group: d.group }))} />
 
         <section className="card mt-6 p-5">
           <h2 className="font-display text-lg">Database backups</h2>

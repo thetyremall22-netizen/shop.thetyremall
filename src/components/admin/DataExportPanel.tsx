@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-export interface ExportItem { key: string; label: string; desc: string }
+export interface ExportItem { key: string; label: string; desc: string; group: string }
 
 const sast = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Africa/Johannesburg" });
 
@@ -32,9 +32,9 @@ export function DataExportPanel({ items }: { items: ExportItem[] }) {
     <section className="card mt-6 p-5">
       <h2 className="font-display text-lg">Data export (CSV)</h2>
       <p className="mt-1 text-sm text-muted">
-        Download orders, leads, enquiries, abandoned carts and traffic sources as spreadsheets for data mining and ads analysis.
-        Orders, leads and enquiries include where each one came from (Google Ads, Google search, AI assistant…), the campaign and the Google click ID,
-        so they can be matched with Google Ads. Times are South African time; amounts are in rand.
+        One spreadsheet per card in the admin, named after it (WhatsApp quote, Tyrone chat, Call taps…), so each record is in one file only.
+        Every file starts with a Record ID and a \u201cCame in via\u201d column, and includes where the person came from (Google Ads, Google search,
+        AI assistant…), the campaign and the Google click ID. Times are South African time; amounts are in rand.
       </p>
 
       <div className="mt-4 flex flex-wrap items-end gap-3">
@@ -59,17 +59,27 @@ export function DataExportPanel({ items }: { items: ExportItem[] }) {
 
       <a href={href("all")} className="btn btn-volt mt-4 h-11 px-5 text-sm">Download everything (one ZIP of all CSVs)</a>
 
-      <ul className="mt-5 divide-y divide-line rounded-xl border border-line">
-        {items.map((i) => (
-          <li key={i.key} className="flex flex-wrap items-center justify-between gap-3 p-3">
-            <div className="min-w-0 flex-1">
-              <div className="text-sm font-semibold text-fg">{i.label}</div>
-              <div className="text-xs text-muted">{i.desc}</div>
-            </div>
-            <a href={href(i.key)} className="btn btn-dark h-9 shrink-0 px-3 text-xs">Download CSV</a>
-          </li>
-        ))}
-      </ul>
+      {[...new Set(items.map((i) => i.group))].map((g) => (
+        <div key={g} className="mt-5">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">{g}</h3>
+          <ul className="mt-2 divide-y divide-line rounded-xl border border-line">
+            {items.filter((i) => i.group === g).map((i) => (
+              <li key={i.key} className="flex flex-wrap items-center justify-between gap-3 p-3">
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-semibold text-fg">{i.label}</div>
+                  <div className="text-xs text-muted">{i.desc}</div>
+                </div>
+                <a href={href(i.key)} className="btn btn-dark h-9 shrink-0 px-3 text-xs">Download CSV</a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      <p className="mt-3 text-xs text-muted">
+        The three Tyrone files describe the same chats in different ways: <b>Tyrone chat</b> is the people who left details (use this one for a CRM),
+        <b> Tyrone conversations</b> is one row per chat session, and <b>Tyrone questions</b> is every question typed. They are linked by the
+        \u201cTyrone conversation ID\u201d / \u201cTyrone chat lead ID\u201d columns.
+      </p>
       <p className="mt-3 text-xs text-muted">These files contain customer names, emails and phone numbers. Keep them private, and delete them when you are done. Each download is recorded in the admin history.</p>
     </section>
   );

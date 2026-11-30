@@ -16,16 +16,28 @@ import type { Perm } from "./admin-users";
 
 export interface ExportOpts { from?: number; to?: number; includeTest?: boolean }
 
+// One file per card / tab in the admin, named after it, so no record is in two
+// files. "zip: true" files make up the one-click "Download everything" ZIP.
+// The two summaries (products sold, traffic per day) repeat data that is
+// already in Orders / Traffic sources, so they are only on their own admin
+// pages, never in the ZIP.
+const LEADS = "Leads & Enquiries";
 export const DATASETS = {
-  orders: { label: "Orders", perm: "orders.view", desc: "One row per order: customer, delivery, totals, discounts, payment and source." },
-  "order-items": { label: "Order items", perm: "orders.view", desc: "One row per product in each order (brand, size/SKU, qty, price) for product and brand analysis." },
-  leads: { label: "Leads", perm: "leads.view", desc: "Contact form, WhatsApp quote / enquiry / chat and Tyrone leads, with the details left and the source." },
-  enquiries: { label: "Enquiries", perm: "leads.view", desc: "Tyrone questions, WhatsApp taps and call taps (product, store) with the source." },
-  "tyrone-chats": { label: "Tyrone conversations", perm: "leads.view", desc: "One row per Tyrone chat: details left, first question and what they did next." },
-  "abandoned-carts": { label: "Abandoned carts", perm: "leads.view", desc: "Every cart: customer, items, value, recovery emails and whether it was recovered." },
-  "traffic-visits": { label: "Traffic: every visit", perm: "orders.view", desc: "One row per website visit: date, traffic source, landing page and device." },
-  "traffic-daily": { label: "Traffic: daily by source", perm: "orders.view", desc: "Visits, new visitors, orders, paid orders, sales value and leads per day per traffic source." },
-} as const satisfies Record<string, { label: string; perm: Perm; desc: string }>;
+  orders: { label: "Orders", group: "Orders", perm: "orders.view", zip: true, desc: "One row per order: customer, delivery, products, totals, discounts, payment status and where they came from." },
+  "contact-form": { label: "Contact form", group: LEADS, perm: "leads.view", zip: true, desc: "Messages sent from the Contact Us page." },
+  "whatsapp-quote": { label: "WhatsApp quote", group: LEADS, perm: "leads.view", zip: true, desc: "Quote requests from the \u201cGet a quote\u201d tab of the green WhatsApp button (vehicle, tyre and rim size)." },
+  "product-enquiry-whatsapp": { label: "Product enquiry (WhatsApp)", group: LEADS, perm: "leads.view", zip: true, desc: "WhatsApp taps on a product or brand page, with the product." },
+  "whatsapp-chat": { label: "WhatsApp chat", group: LEADS, perm: "leads.view", zip: true, desc: "General WhatsApp chats (the \u201cChat\u201d tab and other WhatsApp buttons not tied to a product)." },
+  "tyrone-chat": { label: "Tyrone chat", group: LEADS, perm: "leads.view", zip: true, desc: "People who left their name, phone or email while chatting to Tyrone." },
+  "tyrone-conversations": { label: "Tyrone conversations", group: LEADS, perm: "leads.view", zip: true, desc: "One row per Tyrone chat session: questions asked, products clicked, added to cart, WhatsApp taps." },
+  "tyrone-questions": { label: "Tyrone questions", group: LEADS, perm: "leads.view", zip: true, desc: "Every question typed to Tyrone, with the first product Tyrone suggested." },
+  "whatsapp-taps": { label: "WhatsApp taps (before details step)", group: LEADS, perm: "leads.view", zip: true, desc: "Older WhatsApp taps, from before the site asked for details first (no longer created)." },
+  "call-taps": { label: "Call taps", group: LEADS, perm: "leads.view", zip: true, desc: "Taps on a store\u2019s phone number." },
+  "abandoned-carts": { label: "Abandoned carts", group: LEADS, perm: "leads.view", zip: true, desc: "Carts and unpaid checkouts: customer, items, value, recovery emails and whether it was recovered." },
+  "traffic-sources": { label: "Traffic sources", group: "Traffic sources", perm: "orders.view", zip: true, desc: "One row per website visit: date, traffic source, landing page, device, new or returning." },
+  "products-sold": { label: "Products sold (summary of Orders)", group: "Orders", perm: "orders.view", zip: false, desc: "The products inside each order, one row per product. Same orders as the Orders file, so don't upload both." },
+  "traffic-daily": { label: "Traffic per day (summary of Traffic sources)", group: "Traffic sources", perm: "orders.view", zip: false, desc: "Visits, orders, sales and leads added up per day per traffic source. Same visits as the Traffic sources file, so don't upload both." },
+} as const satisfies Record<string, { label: string; group: string; perm: Perm; zip: boolean; desc: string }>;
 export type Dataset = keyof typeof DATASETS;
 export const isDataset = (v: string): v is Dataset => v in DATASETS;
 
@@ -90,18 +102,37 @@ async function rows(sql: string, args: (string | number)[] = []): Promise<Record
 
 const PAID = new Set(["processing", "completed"]);
 const STATUS: Record<string, string> = { pending: "Pending payment", "on-hold": "On hold", processing: "Paid — processing", completed: "Completed", cancelled: "Cancelled / not paid", failed: "Payment failed", refunded: "Refunded" };
-const LEAD_TYPE: Record<string, string> = {
-  contact: "Contact form", "whatsapp-quote": "WhatsApp quote", "whatsapp-enquiry": "Product enquiry (WhatsApp)", "whatsapp-chat": "WhatsApp chat", tyrone: "Tyrone chat (left details)",
-};
-const ENQUIRY_TYPE: Record<string, string> = { tyrone: "Tyrone question", whatsapp: "WhatsApp tap", call: "Call tap" };
+// Which stored records belong to each admin card.
+const LEAD_SOURCE = { "contact-form": "contact", "whatsapp-quote": "whatsapp-quote", "product-enquiry-whatsapp": "whatsapp-enquiry", "whatsapp-chat": "whatsapp-chat", "tyrone-chat": "tyrone" } as const;
+const ENQUIRY_TYPE = { "tyrone-questions": "tyrone", "whatsapp-taps": "whatsapp", "call-taps": "call" } as const;
+type LeadCard = keyof typeof LEAD_SOURCE;
+type EnquiryCard = keyof typeof ENQUIRY_TYPE;
+
+/** The period filter plus one more condition. */
+function periodAnd(col: string, o: ExportOpts, cond: string, arg: string): { where: string; args: (string | number)[] } {
+  const p = period(col, o);
+  return { where: p.where ? `${p.where} AND ${cond}` : `WHERE ${cond}`, args: [...p.args, arg] };
+}
+/** Match people across files by phone (last 9 digits) or email. */
+const phoneKey = (v: unknown): string => { const d = str(v).replace(/\D/g, ""); return d.length >= 9 ? `p:${d.slice(-9)}` : ""; };
+const emailKey = (v: unknown): string => { const e = str(v).trim().toLowerCase(); return e.includes("@") ? `e:${e}` : ""; };
+/** Phone / email keys for a row, including ones typed into a message (Tyrone chats). */
+function personKeys(email: unknown, phone: unknown, message?: unknown): string[] {
+  const m = str(message);
+  const typedEmail = m.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i)?.[0];
+  const typedPhone = m.match(/(?:\+?27|0)[\s-]?\d{2}[\s-]?\d{3}[\s-]?\d{4}/)?.[0];
+  return [emailKey(email), phoneKey(phone), emailKey(typedEmail), phoneKey(typedPhone)].filter(Boolean);
+}
 
 interface OrderItem { id?: number; slug?: string; name?: string; brand?: string; sku?: string; price?: number; type?: string; qty?: number; roadHazard?: boolean; alignment?: boolean; balanceQty?: number }
+
+const via = (ds: Dataset): string => DATASETS[ds].label;
 
 async function orders(o: ExportOpts): Promise<string> {
   const p = period("created_at", o);
   const list = await rows(`SELECT * FROM orders ${p.where} ORDER BY id`, p.args);
   const head = [
-    "Order no.", "Order ID", "Date", "Status", "Paid", "Payment method", "PayFast payment ID", "Refunded",
+    "Record ID", "Came in via", "Order no.", "Order ID", "Date", "Status", "Paid", "Payment method", "PayFast payment ID", "Refunded",
     "First name", "Last name", "Email", "Phone", "Delivery or fitment", "Street", "Suburb", "City", "Province", "Postal code", "Fitment store", "Fitment date",
     "Items", "Brands", "Tyre qty", "Item count", "Subtotal (R)", "Set discount (R)", "Deal discount (R)", "Deals", "Coupon code", "Coupon discount (R)",
     "Road hazard (R)", "Alignment (R)", "Balancing (R)", "Delivery fee (R)", "Free delivery", "Order total (R)", "Test order", "Last updated",
@@ -115,10 +146,10 @@ async function orders(o: ExportOpts): Promise<string> {
     const deals = (t.dealLines as { label?: string; name?: string; amount?: number }[] | undefined) ?? [];
     const status = str(r.status);
     return [
-      r.reference, r.order_id, when(r.created_at), STATUS[status] ?? status, PAID.has(status), r.payment_method, r.pf_payment_id, Number(r.refunded) ? "Yes" : "",
+      r.reference, via("orders"), r.reference, r.order_id, when(r.created_at), STATUS[status] ?? status, PAID.has(status), r.payment_method, r.pf_payment_id, Number(r.refunded) ? "Yes" : "",
       c.firstName, c.lastName, c.email, c.phone, d.method === "delivery" ? "Delivery" : d.method ? "Fitment / collect" : "", d.address?.street, d.address?.suburb, d.address?.city, d.address?.province, d.address?.postalCode, d.fitmentStore, d.fitmentDate,
       items.map((i) => `${i.qty ?? 1}x ${i.name ?? ""}${i.sku ? ` (${i.sku})` : ""}`).join("; "), [...new Set(items.map((i) => i.brand).filter(Boolean))].join("; "),
-      t.tyreQty, t.itemCount, rand(t.subtotal), rand(t.setDiscount), rand(t.dealDiscount ?? 0), deals.map((x) => `${x.label ?? ""}: ${x.name ?? ""} (−R${rand(x.amount)})`).join("; "),
+      t.tyreQty, t.itemCount, rand(t.subtotal), rand(t.setDiscount), rand(t.dealDiscount ?? 0), deals.map((x) => `${x.label ?? ""}: ${x.name ?? ""} (\u2212R${rand(x.amount)})`).join("; "),
       t.couponCode, rand(t.couponDiscount ?? 0), rand(t.hazardTotal), rand(t.alignmentTotal), rand(t.balanceTotal), rand(t.delivery), Boolean(t.freeDelivery), rand(t.total),
       Number(r.test) ? "Yes" : "", when(r.updated_at),
       ...sourceCols(r.attribution),
@@ -127,75 +158,116 @@ async function orders(o: ExportOpts): Promise<string> {
   return toCsv(head, out);
 }
 
-async function orderItems(o: ExportOpts): Promise<string> {
+/** Summary of Orders: one row per product inside each order (not in the ZIP). */
+async function productsSold(o: ExportOpts): Promise<string> {
   const p = period("created_at", o);
   const list = await rows(`SELECT reference, status, created_at, payment_method, items, attribution, test FROM orders ${p.where} ORDER BY id`, p.args);
-  const head = ["Order no.", "Date", "Status", "Paid", "Payment method", "Product ID", "Product", "Brand", "SKU", "Type", "Qty", "Unit price (R)", "Line total (R)",
+  const head = ["Record ID", "Came in via", "Order no.", "Date", "Status", "Paid", "Payment method", "Product ID", "Product", "Brand", "SKU", "Type", "Qty", "Unit price (R)", "Line total (R)",
     "Road hazard", "Alignment", "Balancing qty", "Product URL", "Came from", "Traffic group", "Campaign", "Test order"];
   const out: unknown[][] = [];
   for (const r of list) {
     const src = sourceCols(r.attribution);
-    for (const i of json<OrderItem[]>(r.items, [])) {
+    json<OrderItem[]>(r.items, []).forEach((i, n) => {
       const qty = i.qty ?? 1;
-      out.push([r.reference, when(r.created_at), STATUS[str(r.status)] ?? r.status, PAID.has(str(r.status)), r.payment_method,
+      out.push([`${r.reference}-${n + 1}`, via("products-sold"), r.reference, when(r.created_at), STATUS[str(r.status)] ?? r.status, PAID.has(str(r.status)), r.payment_method,
         i.id, i.name, i.brand, i.sku, i.type === "wheel" ? "Mag wheel" : i.type === "tyre" ? "Tyre" : i.type, qty, rand(i.price), rand((i.price ?? 0) * qty),
         Boolean(i.roadHazard), Boolean(i.alignment), i.balanceQty ?? "", i.slug ? `https://thetyremall.co.za/product/${i.slug}` : "",
         src[0], src[3], src[6], Number(r.test) ? "Yes" : ""]);
-    }
+    });
   }
   return toCsv(head, out);
 }
 
-async function leads(o: ExportOpts): Promise<string> {
-  const p = period("created_at", o);
+/** Tyrone chat sessions, keyed by the phone / email shared in them. */
+async function journeyIndex(): Promise<Map<string, string>> {
+  const m = new Map<string, string>();
+  for (const j of await rows("SELECT sid, email, phone FROM tyrone_journeys ORDER BY started_at")) for (const k of personKeys(j.email, j.phone)) if (!m.has(k)) m.set(k, str(j.sid));
+  return m;
+}
+
+/** One admin lead card: Contact form, WhatsApp quote, Product enquiry, WhatsApp chat or Tyrone chat. */
+async function leadCard(ds: LeadCard, o: ExportOpts): Promise<string> {
+  const p = periodAnd("created_at", o, "source = ?", LEAD_SOURCE[ds]);
   const list = await rows(`SELECT * FROM contacts ${p.where} ORDER BY id`, p.args);
-  const head = ["Lead ID", "Date", "Lead type", "Name", "Email", "Phone", "Message", "Product", "SKU", "Product URL", "Staff notes", "Last updated", "Test", ...SOURCE_HEAD];
+  const tyrone = ds === "tyrone-chat";
+  const chats = tyrone ? await journeyIndex() : null;
+  const head = ["Record ID", "Came in via", "Lead ID", "Date", "Name", "Email", "Phone", "Message", "Product", "SKU", "Product URL", "Staff notes", "Last updated", "Test",
+    ...(tyrone ? ["Tyrone conversation ID"] : []), ...SOURCE_HEAD];
   return toCsv(head, list.map((r) => [
-    r.id, when(r.created_at), LEAD_TYPE[str(r.source)] ?? r.source, r.name, r.email, r.phone, r.message, r.product_name, r.sku, r.product_url, r.notes, when(r.updated_at), Number(r.test) ? "Yes" : "",
+    `LEAD-${r.id}`, via(ds), r.id, when(r.created_at), r.name, r.email, r.phone, r.message, r.product_name, r.sku, r.product_url, r.notes, when(r.updated_at), Number(r.test) ? "Yes" : "",
+    ...(chats ? [personKeys(r.email, r.phone, r.message).map((k) => chats.get(k)).find(Boolean) ?? ""] : []),
     ...sourceCols(r.attribution),
   ]));
 }
 
-async function enquiries(o: ExportOpts): Promise<string> {
-  const p = period("created_at", o);
+/** One admin activity card: Tyrone questions, WhatsApp taps or Call taps. */
+async function enquiryCard(ds: EnquiryCard, o: ExportOpts): Promise<string> {
+  const p = periodAnd("created_at", o, "type = ?", ENQUIRY_TYPE[ds]);
   const list = await rows(`SELECT * FROM enquiries ${p.where} ORDER BY id`, p.args);
-  const head = ["Enquiry ID", "Date", "Enquiry type", "Product", "SKU", "Product price (R)", "Product URL", "Message / question", "Store", "Test", ...SOURCE_HEAD];
+  const head = ["Record ID", "Came in via", "Enquiry ID", "Date", ds === "tyrone-questions" ? "Question" : "Message", ds === "tyrone-questions" ? "Product suggested" : "Product", "SKU", "Product price (R)", "Product URL", "Store", "Test", ...SOURCE_HEAD];
   return toCsv(head, list.map((r) => [
-    r.id, when(r.created_at), ENQUIRY_TYPE[str(r.type)] ?? r.type, r.product_name, r.sku, rand(r.price), r.product_slug ? `https://thetyremall.co.za/product/${r.product_slug}` : "",
-    r.message, r.store_name, Number(r.test) ? "Yes" : "",
+    `ENQ-${r.id}`, via(ds), r.id, when(r.created_at), r.message, r.product_name, r.sku, rand(r.price), r.product_slug ? `https://thetyremall.co.za/product/${r.product_slug}` : "",
+    r.store_name, Number(r.test) ? "Yes" : "",
     ...sourceCols(r.attribution),
   ]));
 }
 
-async function tyroneChats(o: ExportOpts): Promise<string> {
+/** Leads keyed by phone / email (Tyrone chat leads first), to borrow their source for chats and carts. */
+async function leadIndex(): Promise<Map<string, { id: unknown; source: string; attribution: unknown }>> {
+  const m = new Map<string, { id: unknown; source: string; attribution: unknown }>();
+  const list = await rows("SELECT id, email, phone, message, source, attribution FROM contacts ORDER BY CASE WHEN source = 'tyrone' THEN 0 ELSE 1 END, id DESC");
+  for (const r of list) for (const k of personKeys(r.email, r.phone, r.message)) if (!m.has(k)) m.set(k, { id: r.id, source: str(r.source), attribution: r.attribution });
+  return m;
+}
+
+async function tyroneConversations(o: ExportOpts): Promise<string> {
   const p = period("started_at", o);
   const list = await rows(`SELECT * FROM tyrone_journeys ${p.where} ORDER BY started_at`, p.args);
-  const head = ["Chat ID", "Started", "Last activity", "Name", "Email", "Phone", "First question", "Questions asked", "Product clicks", "Added to cart", "WhatsApp taps", "Pages viewed", "Test"];
-  return toCsv(head, list.map((r) => [
-    r.sid, when(r.started_at), when(r.last_at), r.name, r.email, r.phone, r.first_question, r.questions, r.product_clicks, r.add_to_cart, r.whatsapp, r.page_views, Number(r.test) ? "Yes" : "",
-  ]));
+  const leadsBy = await leadIndex();
+  const head = ["Record ID", "Came in via", "Chat ID", "Started", "Last activity", "Name", "Email", "Phone", "First question", "Questions asked", "Product clicks", "Added to cart", "WhatsApp taps", "Pages viewed", "Test",
+    "Tyrone chat lead ID", "Source taken from", ...SOURCE_HEAD];
+  return toCsv(head, list.map((r) => {
+    const lead = personKeys(r.email, r.phone).map((k) => leadsBy.get(k)).find(Boolean);
+    return [
+      `CHAT-${r.sid}`, via("tyrone-conversations"), r.sid, when(r.started_at), when(r.last_at), r.name, r.email, r.phone, r.first_question, r.questions, r.product_clicks, r.add_to_cart, r.whatsapp, r.page_views, Number(r.test) ? "Yes" : "",
+      lead?.source === "tyrone" ? lead.id : "", lead ? `Lead ${lead.id} with the same phone / email` : "",
+      ...sourceCols(lead?.attribution),
+    ];
+  }));
 }
 
 async function abandonedCarts(o: ExportOpts): Promise<string> {
   const carts = (await listCarts({ status: "all", limit: 100_000 }))
     .filter((c) => (o.includeTest || !c.test) && (!o.from || c.createdAt >= o.from) && (!o.to || c.createdAt <= o.to))
     .sort((a, b) => a.id - b.id);
-  const head = ["Cart #", "Created", "Last activity", "Email", "First name", "Last name", "Phone", "Street", "Suburb", "City", "Province", "Postal code", "Type", "Status",
-    "Items", "Item count", "Cart value (R)", "Recovery emails sent", "Last email", "Came back via", "Order no.", "Recovered", "Recovered order", "Recovered value (R)", "Test", "Last updated"];
-  return toCsv(head, carts.map((c) => [
-    c.id, when(c.createdAt), when(c.lastActivityAt), c.email, c.firstName, c.lastName, c.phone, c.address?.street, c.address?.suburb, c.address?.city, c.address?.province, c.address?.postalCode,
-    SOURCE_LABEL[c.source] ?? c.source, STATUS_LABEL[c.status] ?? c.status,
-    c.items.map((i) => `${i.qty}x ${i.name}`).join("; "), c.items.reduce((n, i) => n + (Number(i.qty) || 0), 0), rand(c.total), c.emailsSent, when(c.lastEmailAt),
-    c.clickedVia === "email" ? "Recovery email" : c.clickedVia === "popup" ? "Exit popup" : "", c.orderRef ?? "", c.status === "recovered", c.recoveredOrderRef ?? "",
-    c.status === "recovered" ? rand(c.recoveredValue) : "", c.test ? "Yes" : "", when(c.updatedAt),
-  ]));
+  // Carts don't store where the shopper came from: take it from the order the cart
+  // belongs to, else from a lead with the same email / phone.
+  const orderAttr = new Map<string, unknown>();
+  for (const r of await rows("SELECT reference, attribution FROM orders")) orderAttr.set(str(r.reference), r.attribution);
+  const leadsBy = await leadIndex();
+  const head = ["Record ID", "Came in via", "Cart #", "Created", "Last activity", "Email", "First name", "Last name", "Phone", "Street", "Suburb", "City", "Province", "Postal code", "Type", "Status",
+    "Items", "Item count", "Cart value (R)", "Recovery emails sent", "Last email", "Came back via", "Order no.", "Recovered", "Recovered order", "Recovered value (R)", "Test", "Last updated",
+    "Source taken from", ...SOURCE_HEAD];
+  return toCsv(head, carts.map((c) => {
+    const ref = [c.orderRef, c.recoveredOrderRef].find((x) => x && orderAttr.get(x));
+    const lead = ref ? undefined : personKeys(c.email, c.phone).map((k) => leadsBy.get(k)).find(Boolean);
+    return [
+      `CART-${c.id}`, via("abandoned-carts"), c.id, when(c.createdAt), when(c.lastActivityAt), c.email, c.firstName, c.lastName, c.phone, c.address?.street, c.address?.suburb, c.address?.city, c.address?.province, c.address?.postalCode,
+      SOURCE_LABEL[c.source] ?? c.source, STATUS_LABEL[c.status] ?? c.status,
+      c.items.map((i) => `${i.qty}x ${i.name}`).join("; "), c.items.reduce((n, i) => n + (Number(i.qty) || 0), 0), rand(c.total), c.emailsSent, when(c.lastEmailAt),
+      c.clickedVia === "email" ? "Recovery email" : c.clickedVia === "popup" ? "Exit popup" : "", c.orderRef ?? "", c.status === "recovered", c.recoveredOrderRef ?? "",
+      c.status === "recovered" ? rand(c.recoveredValue) : "", c.test ? "Yes" : "", when(c.updatedAt),
+      ref ? `Order ${ref}` : lead ? `Lead ${lead.id} with the same email / phone` : "",
+      ...sourceCols(ref ? orderAttr.get(ref) : lead?.attribution),
+    ];
+  }));
 }
 
-async function trafficVisits(o: ExportOpts): Promise<string> {
+async function trafficSources(o: ExportOpts): Promise<string> {
   const p = period("at", o, null);
   const list = await rows(`SELECT * FROM visit_sources ${p.where} ORDER BY id`, p.args);
-  const head = ["Visit ID", "Date & time", "Date", "Traffic group", "Source", "Landing page", "Device", "New visitor"];
-  return toCsv(head, list.map((r) => [r.id, when(r.at), day(Number(r.at)), BUCKET_LABEL[r.bucket as Bucket] ?? r.bucket, r.source, r.landing, r.device, Number(r.first_visit) ? "Yes" : "No"]));
+  const head = ["Record ID", "Came in via", "Visit ID", "Date & time", "Date", "Traffic group", "Source", "Landing page", "Device", "New visitor"];
+  return toCsv(head, list.map((r) => [`VISIT-${r.id}`, via("traffic-sources"), r.id, when(r.at), day(Number(r.at)), BUCKET_LABEL[r.bucket as Bucket] ?? r.bucket, r.source, r.landing, r.device, Number(r.first_visit) ? "Yes" : "No"]));
 }
 
 async function trafficDaily(o: ExportOpts): Promise<string> {
@@ -230,7 +302,20 @@ async function trafficDaily(o: ExportOpts): Promise<string> {
 }
 
 const BUILDERS: Record<Dataset, (o: ExportOpts) => Promise<string>> = {
-  orders, "order-items": orderItems, leads, enquiries, "tyrone-chats": tyroneChats, "abandoned-carts": abandonedCarts, "traffic-visits": trafficVisits, "traffic-daily": trafficDaily,
+  orders,
+  "contact-form": (o) => leadCard("contact-form", o),
+  "whatsapp-quote": (o) => leadCard("whatsapp-quote", o),
+  "product-enquiry-whatsapp": (o) => leadCard("product-enquiry-whatsapp", o),
+  "whatsapp-chat": (o) => leadCard("whatsapp-chat", o),
+  "tyrone-chat": (o) => leadCard("tyrone-chat", o),
+  "tyrone-conversations": tyroneConversations,
+  "tyrone-questions": (o) => enquiryCard("tyrone-questions", o),
+  "whatsapp-taps": (o) => enquiryCard("whatsapp-taps", o),
+  "call-taps": (o) => enquiryCard("call-taps", o),
+  "abandoned-carts": abandonedCarts,
+  "traffic-sources": trafficSources,
+  "products-sold": productsSold,
+  "traffic-daily": trafficDaily,
 };
 
 export function buildCsv(ds: Dataset, o: ExportOpts): Promise<string> { return BUILDERS[ds](o); }

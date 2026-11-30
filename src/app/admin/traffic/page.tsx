@@ -41,8 +41,8 @@ export default async function TrafficPage({ searchParams }: { searchParams: Prom
       </p>
 
       <ExportLinks links={[
-        { href: `/api/admin/export/traffic-daily?days=${days}`, label: `Export daily by source CSV (last ${days} days)` },
-        { href: `/api/admin/export/traffic-visits?days=${days}`, label: `Export every visit CSV (last ${days} days)` },
+        { href: `/api/admin/export/traffic-sources?days=${days}`, label: `Export Traffic sources CSV (last ${days} days)` },
+        { href: `/api/admin/export/traffic-daily?days=${days}`, label: `Per-day summary CSV (same visits, added up)` },
       ]} />
 
       <div className="mt-4 flex flex-wrap gap-2">

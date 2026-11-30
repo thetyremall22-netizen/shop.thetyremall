@@ -5,8 +5,9 @@ import { addAudit, actorName } from "@/lib/audit";
 import { DATASETS, buildCsv, exportName, isDataset, parseExportOpts, zip, type Dataset } from "@/lib/data-export";
 
 // CSV downloads for data mining / ads analysis.
-//   /api/admin/export/orders?from=2026-11-01&to=2026-11-30   → one CSV
-//   /api/admin/export/all                                     → a ZIP of every CSV the user may see
+//   /api/admin/export/whatsapp-quote?from=2026-11-01&to=2026-11-30   → one CSV (one admin card)
+//   /api/admin/export/all   → a ZIP with one CSV per admin card the user may see (no summaries,
+//                             so no record is in two files)
 // Optional: from / to (YYYY-MM-DD, South African time), test=1 to include staff test rows.
 // Each download is noted in the admin history (customer data leaving the site).
 export async function GET(req: NextRequest, { params }: { params: Promise<{ dataset: string }> }) {
@@ -17,7 +18,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ data
   const range = opts.from || opts.to ? req.nextUrl.searchParams.toString() : "all time";
 
   if (dataset === "all") {
-    const allowed = (Object.keys(DATASETS) as Dataset[]).filter((d) => can(user.role, DATASETS[d].perm));
+    const allowed = (Object.keys(DATASETS) as Dataset[]).filter((d) => DATASETS[d].zip && can(user.role, DATASETS[d].perm));
     if (!allowed.length) return NextResponse.json({ error: "forbidden" }, { status: 403 });
     const files = await Promise.all(allowed.map(async (d) => ({ name: exportName(d, opts, "csv"), data: await buildCsv(d, opts) })));
     await addAudit({ entity: "export", entityId: "all", action: "export", summary: `Downloaded data export (ZIP: ${allowed.join(", ")}; ${range})`, actor: actorName(user) });

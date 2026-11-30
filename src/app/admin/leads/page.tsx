@@ -58,6 +58,11 @@ const SOURCE_TABS = [
   { v: "tyrone", label: "Tyrone chat" },
 ] as const;
 type TabV = (typeof SOURCE_TABS)[number]["v"] | "tyrone-convos" | "tyrone-questions" | "wa-taps" | "calls" | "carts";
+/** The Data export file for each tab (same name as the tab). */
+const TAB_EXPORT: Partial<Record<string, string>> = {
+  contact: "contact-form", "whatsapp-quote": "whatsapp-quote", "whatsapp-enquiry": "product-enquiry-whatsapp", "whatsapp-chat": "whatsapp-chat",
+  tyrone: "tyrone-chat", "tyrone-questions": "tyrone-questions", "wa-taps": "whatsapp-taps", calls: "call-taps",
+};
 const isSourceTab = (t: string): boolean => SOURCE_TABS.some((s) => s.v === t);
 
 /** Case-insensitive match of a search term against any field of a row. */
@@ -113,12 +118,8 @@ export default async function AdminLeadsPage({ searchParams }: { searchParams: P
     <AdminShell>
       <h1 className="font-display text-3xl">Leads &amp; Enquiries</h1>
       <p className="mt-1 text-sm text-muted">Every website form lands here under its own tab, plus Tyrone questions, call taps and abandoned checkouts. Open any lead to see or edit all its details.</p>
-      <ExportLinks links={[
-        { href: "/api/admin/export/leads", label: "Export leads CSV" },
-        { href: "/api/admin/export/enquiries", label: "Export enquiries CSV" },
-        { href: "/api/admin/export/tyrone-chats", label: "Export Tyrone chats CSV" },
-        { href: "/api/admin/export/abandoned-carts", label: "Export abandoned carts CSV" },
-      ]} />
+      {/* One CSV per tab, named after it (Settings → Data export has them all in one ZIP). */}
+      <ExportLinks links={[{ href: `/api/admin/export/${TAB_EXPORT[tab]}`, label: `Export \u201c${tabs.find((t) => t.v === tab)?.label ?? ""}\u201d CSV` }]} />
 
       <AdminSearch className="mt-4 max-w-xl" placeholder="Search name, email, phone, product, SKU, message…" />
       {q && <p className="mt-2 text-xs text-muted">Showing matches for “{q}”. Tab numbers show how many matches each tab has.</p>}

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requirePermission } from "@/lib/admin-auth";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { AdminSearch } from "@/components/admin/AdminSearch";
+import { ExportLinks } from "@/components/admin/ExportLinks";
 import { TestBadge } from "@/components/admin/TestFlag";
 import { JourneyOutcomeBadge } from "@/components/admin/JourneyOutcomeBadge";
 import { listJourneys } from "@/lib/tyrone-journey";
@@ -41,6 +42,7 @@ export default async function TyroneConversations({ searchParams }: { searchPara
       <Link href="/admin/leads" className="text-sm font-semibold text-muted hover:text-volt">← Leads &amp; Enquiries</Link>
       <h1 className="mt-2 font-display text-3xl">Tyrone conversations</h1>
       <p className="mt-1 text-sm text-muted">Everyone who chatted to Tyrone, with their contact details, what they asked, what they clicked and visited afterwards, and whether it led to a sale. A sale counts if the order was placed after chatting (same browser), or by the same email or mobile within 14 days.</p>
+      <ExportLinks links={[{ href: "/api/admin/export/tyrone-conversations", label: "Export \u201cTyrone conversations\u201d CSV" }]} />
 
       <div className="mt-4 grid gap-3 sm:grid-cols-4">
         <div className="card p-4"><div className="text-xs font-semibold uppercase text-muted">Conversations</div><div className="font-display text-3xl">{all.length}</div></div>

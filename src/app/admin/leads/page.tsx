@@ -2,6 +2,7 @@ import Link from "next/link";
 import { TestBadge } from "@/components/admin/TestFlag";
 import { requireAdmin } from "@/lib/admin-auth";
 import { AdminShell } from "@/components/admin/AdminShell";
+import { ExportLinks } from "@/components/admin/ExportLinks";
 import { listLeads, leadCounts } from "@/lib/contacts";
 import { listEnquiries } from "@/lib/enquiries";
 import { listCarts } from "@/lib/cart-recovery";
@@ -112,6 +113,12 @@ export default async function AdminLeadsPage({ searchParams }: { searchParams: P
     <AdminShell>
       <h1 className="font-display text-3xl">Leads &amp; Enquiries</h1>
       <p className="mt-1 text-sm text-muted">Every website form lands here under its own tab, plus Tyrone questions, call taps and abandoned checkouts. Open any lead to see or edit all its details.</p>
+      <ExportLinks links={[
+        { href: "/api/admin/export/leads", label: "Export leads CSV" },
+        { href: "/api/admin/export/enquiries", label: "Export enquiries CSV" },
+        { href: "/api/admin/export/tyrone-chats", label: "Export Tyrone chats CSV" },
+        { href: "/api/admin/export/abandoned-carts", label: "Export abandoned carts CSV" },
+      ]} />
 
       <AdminSearch className="mt-4 max-w-xl" placeholder="Search name, email, phone, product, SKU, message…" />
       {q && <p className="mt-2 text-xs text-muted">Showing matches for “{q}”. Tab numbers show how many matches each tab has.</p>}

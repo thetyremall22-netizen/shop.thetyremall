@@ -2,6 +2,7 @@ import Link from "next/link";
 import { TestBadge } from "@/components/admin/TestFlag";
 import { requireAdmin } from "@/lib/admin-auth";
 import { AdminShell } from "@/components/admin/AdminShell";
+import { ExportLinks } from "@/components/admin/ExportLinks";
 import { listOrders, orderStatusCounts, orderAttributions, STATUS_LABEL, STATUS_BADGE } from "@/lib/orders";
 import { classifyOrigin } from "@/lib/attribution";
 import { OriginBadge } from "@/components/admin/OriginBadge";
@@ -52,6 +53,7 @@ export default async function AdminOrders({ searchParams }: { searchParams: Prom
     <AdminShell>
       <h1 className="font-display text-3xl">Orders <span className="text-base text-muted">({total.toLocaleString()}{q ? " matching" : ""})</span></h1>
       <p className="mt-1 text-sm text-muted">Open any order to edit the customer, address, items, prices and status, email the invoice, and see its full history.</p>
+      <ExportLinks links={[{ href: "/api/admin/export/orders", label: "Export orders CSV" }, { href: "/api/admin/export/order-items", label: "Export order items CSV" }]} />
 
       <AdminSearch className="mt-4 max-w-xl" placeholder="Search order no., name, email, phone, address, product, part no.…" />
 

@@ -3,6 +3,8 @@ import { AdminShell } from "@/components/admin/AdminShell";
 import { SettingsForm } from "@/components/admin/SettingsForm";
 import { getSettingsFresh } from "@/lib/settings";
 import { listBackups } from "@/lib/db-backup";
+import { DataExportPanel } from "@/components/admin/DataExportPanel";
+import { DATASETS } from "@/lib/data-export";
 
 export const instant = false;
 
@@ -19,6 +21,8 @@ export default async function AdminSettings() {
       <p className="mt-1 text-sm text-muted">Site identity, contact details, hours and commerce rules — these drive the storefront (footer, contact points, delivery/VAT). Changes go live within a few seconds.</p>
       <div className="mt-6 max-w-3xl">
         <SettingsForm initial={settings} />
+
+        <DataExportPanel items={Object.entries(DATASETS).map(([key, d]) => ({ key, label: d.label, desc: d.desc }))} />
 
         <section className="card mt-6 p-5">
           <h2 className="font-display text-lg">Database backups</h2>

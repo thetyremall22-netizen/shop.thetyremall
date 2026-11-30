@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requirePermission } from "@/lib/admin-auth";
 import { AdminShell } from "@/components/admin/AdminShell";
+import { ExportLinks } from "@/components/admin/ExportLinks";
 import { trafficReport } from "@/lib/visit-sources";
 import { BUCKET_LABEL, type Bucket } from "@/lib/attribution";
 
@@ -38,6 +39,11 @@ export default async function TrafficPage({ searchParams }: { searchParams: Prom
         Where visitors come from — Google Ads clicks, free Google listings, Google and Bing search, AI assistants (ChatGPT, Gemini…), email and more — next to the orders and enquiries they led to.
         {since ? ` Visits are counted from ${since}.` : " Visits will show here as soon as people visit the website."} Orders and enquiries are credited to the visit they came in on (sources for enquiries are recorded from 2 November 2026).
       </p>
+
+      <ExportLinks links={[
+        { href: `/api/admin/export/traffic-daily?days=${days}`, label: `Export daily by source CSV (last ${days} days)` },
+        { href: `/api/admin/export/traffic-visits?days=${days}`, label: `Export every visit CSV (last ${days} days)` },
+      ]} />
 
       <div className="mt-4 flex flex-wrap gap-2">
         {PERIODS.map((p) => (

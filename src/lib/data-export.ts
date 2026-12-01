@@ -28,9 +28,11 @@ export const DATASETS = {
   "whatsapp-quote": { label: "WhatsApp quote", group: LEADS, perm: "leads.view", zip: true, desc: "Quote requests from the \u201cGet a quote\u201d tab of the green WhatsApp button (vehicle, tyre and rim size)." },
   "product-enquiry-whatsapp": { label: "Product enquiry (WhatsApp)", group: LEADS, perm: "leads.view", zip: true, desc: "WhatsApp taps on a product or brand page, with the product." },
   "whatsapp-chat": { label: "WhatsApp chat", group: LEADS, perm: "leads.view", zip: true, desc: "General WhatsApp chats (the \u201cChat\u201d tab and other WhatsApp buttons not tied to a product)." },
-  "tyrone-chat": { label: "Tyrone chat", group: LEADS, perm: "leads.view", zip: true, desc: "People who left their name, phone or email while chatting to Tyrone." },
-  "tyrone-conversations": { label: "Tyrone conversations", group: LEADS, perm: "leads.view", zip: true, desc: "One row per Tyrone chat session: questions asked, products clicked, added to cart, WhatsApp taps." },
-  "tyrone-questions": { label: "Tyrone questions", group: LEADS, perm: "leads.view", zip: true, desc: "Every question typed to Tyrone, with the first product Tyrone suggested." },
+  "tyrone-chat": { label: "Tyrone chat", group: LEADS, perm: "leads.view", zip: true, desc: "One row per person who left their name, phone or email while chatting to Tyrone, with all their chats, questions, products and where they came from." },
+  // The two below repeat the same Tyrone chats (per session / per question), so
+  // they're only on their own admin pages, never in Settings or the ZIP.
+  "tyrone-conversations": { label: "Tyrone conversations", group: LEADS, perm: "leads.view", zip: false, desc: "One row per Tyrone chat session (includes chats where no details were left)." },
+  "tyrone-questions": { label: "Tyrone questions", group: LEADS, perm: "leads.view", zip: false, desc: "Every question typed to Tyrone, with the first product Tyrone suggested." },
   "whatsapp-taps": { label: "WhatsApp taps (before details step)", group: LEADS, perm: "leads.view", zip: true, desc: "Older WhatsApp taps, from before the site asked for details first (no longer created)." },
   "call-taps": { label: "Call taps", group: LEADS, perm: "leads.view", zip: true, desc: "Taps on a store\u2019s phone number." },
   "abandoned-carts": { label: "Abandoned carts", group: LEADS, perm: "leads.view", zip: true, desc: "Carts and unpaid checkouts: customer, items, value, recovery emails and whether it was recovered." },
@@ -178,24 +180,13 @@ async function productsSold(o: ExportOpts): Promise<string> {
   return toCsv(head, out);
 }
 
-/** Tyrone chat sessions, keyed by the phone / email shared in them. */
-async function journeyIndex(): Promise<Map<string, string>> {
-  const m = new Map<string, string>();
-  for (const j of await rows("SELECT sid, email, phone FROM tyrone_journeys ORDER BY started_at")) for (const k of personKeys(j.email, j.phone)) if (!m.has(k)) m.set(k, str(j.sid));
-  return m;
-}
-
-/** One admin lead card: Contact form, WhatsApp quote, Product enquiry, WhatsApp chat or Tyrone chat. */
-async function leadCard(ds: LeadCard, o: ExportOpts): Promise<string> {
+/** One admin lead card: Contact form, WhatsApp quote, Product enquiry or WhatsApp chat. */
+async function leadCard(ds: Exclude<LeadCard, "tyrone-chat">, o: ExportOpts): Promise<string> {
   const p = periodAnd("created_at", o, "source = ?", LEAD_SOURCE[ds]);
   const list = await rows(`SELECT * FROM contacts ${p.where} ORDER BY id`, p.args);
-  const tyrone = ds === "tyrone-chat";
-  const chats = tyrone ? await journeyIndex() : null;
-  const head = ["Record ID", "Came in via", "Lead ID", "Date", "Name", "Email", "Phone", "Message", "Product", "SKU", "Product URL", "Staff notes", "Last updated", "Test",
-    ...(tyrone ? ["Tyrone conversation ID"] : []), ...SOURCE_HEAD];
+  const head = ["Record ID", "Came in via", "Lead ID", "Date", "Name", "Email", "Phone", "Message", "Product", "SKU", "Product URL", "Staff notes", "Last updated", "Test", ...SOURCE_HEAD];
   return toCsv(head, list.map((r) => [
     `LEAD-${r.id}`, via(ds), r.id, when(r.created_at), r.name, r.email, r.phone, r.message, r.product_name, r.sku, r.product_url, r.notes, when(r.updated_at), Number(r.test) ? "Yes" : "",
-    ...(chats ? [personKeys(r.email, r.phone, r.message).map((k) => chats.get(k)).find(Boolean) ?? ""] : []),
     ...sourceCols(r.attribution),
   ]));
 }
@@ -232,6 +223,84 @@ async function tyroneConversations(o: ExportOpts): Promise<string> {
       `CHAT-${r.sid}`, via("tyrone-conversations"), r.sid, when(r.started_at), when(r.last_at), r.name, r.email, r.phone, r.first_question, r.questions, r.product_clicks, r.add_to_cart, r.whatsapp, r.page_views, Number(r.test) ? "Yes" : "",
       lead?.source === "tyrone" ? lead.id : "", lead ? `Lead ${lead.id} with the same phone / email` : "",
       ...sourceCols(lead?.attribution),
+    ];
+  }));
+}
+
+/**
+ * Tyrone chat, one row per person (for a CRM). Joins the three Tyrone records:
+ * the details people left (Tyrone chat leads), their chat sessions and every
+ * question they typed, matched on phone / email (Tyrone adds "From: name ·
+ * phone · email" to questions asked after details were shared). Chats where
+ * nobody left details aren't people, so they're not in this file (they are in
+ * the Tyrone conversations / questions files on the admin pages).
+ */
+async function tyronePeople(o: ExportOpts): Promise<string> {
+  const pl = periodAnd("created_at", o, "source = ?", "tyrone");
+  const pq = periodAnd("created_at", o, "type = ?", "tyrone");
+  const pj = period("started_at", o);
+  const leadRows = await rows(`SELECT * FROM contacts ${pl.where} ORDER BY created_at`, pl.args);
+  const qRows = await rows(`SELECT * FROM enquiries ${pq.where} ORDER BY created_at`, pq.args);
+  const jRows = await rows(`SELECT * FROM tyrone_journeys ${pj.where} ORDER BY started_at`, pj.args);
+  // Every question typed in each chat session (also the ones before details were shared).
+  const chatQuestions = new Map<string, string[]>();
+  for (const e of await rows("SELECT sid, label FROM tyrone_events WHERE type = 'question' ORDER BY ts")) chatQuestions.set(str(e.sid), [...(chatQuestions.get(str(e.sid)) ?? []), str(e.label)]);
+  /** The "What I asked:" bullet list Tyrone saves with a lead. */
+  const askedInLead = (m: unknown) => str(m).split("\n").filter((l) => l.trim().startsWith("\u2022")).map((l) => l.replace(/^\s*\u2022\s*/, "").trim());
+
+  type Item = { kind: "lead" | "question" | "chat"; at: number; r: Record<string, unknown>; keys: string[] };
+  const items: Item[] = [
+    ...leadRows.map((r) => ({ kind: "lead" as const, at: Number(r.created_at), r, keys: personKeys(r.email, r.phone, r.message) })),
+    ...qRows.map((r) => ({ kind: "question" as const, at: Number(r.created_at), r, keys: personKeys(null, null, str(r.message).split("\nFrom:")[1]) })),
+    ...jRows.map((r) => ({ kind: "chat" as const, at: Number(r.started_at), r, keys: personKeys(r.email, r.phone) })),
+  ].filter((i) => i.keys.length);
+
+  // Group items that share a phone or email (union-find).
+  const parent = items.map((_, i) => i);
+  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  const owner = new Map<string, number>();
+  items.forEach((it, i) => { for (const k of it.keys) { const j = owner.get(k); if (j === undefined) owner.set(k, i); else parent[find(i)] = find(j); } });
+  const groups = new Map<number, Item[]>();
+  items.forEach((it, i) => { const g = find(i); groups.set(g, [...(groups.get(g) ?? []), it]); });
+
+  const typed = (m: unknown) => {
+    const t = str(m);
+    return { email: t.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i)?.[0] ?? "", phone: t.match(/(?:\+?27|0)[\s-]?\d{2}[\s-]?\d{3}[\s-]?\d{4}/)?.[0] ?? "" };
+  };
+  const first = (vals: unknown[]) => vals.map(str).find((v) => v.trim()) ?? "";
+  const uniq = (vals: unknown[]) => [...new Set(vals.map(str).filter((v) => v.trim()))];
+  const cap = (s: string) => (s.length > 30000 ? `${s.slice(0, 30000)}…` : s); // Excel cell limit
+  const sum = (list: Item[], col: string) => list.reduce((n, i) => n + (Number(i.r[col]) || 0), 0);
+
+  const head = ["Record ID", "Came in via", "Name", "Email", "Phone", "First contact", "Last activity", "Times details left", "Lead IDs",
+    "Chat sessions", "Chat IDs", "Questions asked", "First question", "All questions", "Products Tyrone suggested", "Product clicks", "Added to cart", "WhatsApp taps",
+    "Messages left", "Staff notes", "Test", "Source taken from", ...SOURCE_HEAD];
+  const people = [...groups.values()].map((g) => g.sort((a, b) => a.at - b.at));
+  people.sort((a, b) => a[0].at - b[0].at);
+  return toCsv(head, people.map((g) => {
+    const leads = g.filter((i) => i.kind === "lead"), qs = g.filter((i) => i.kind === "question"), chats = g.filter((i) => i.kind === "chat");
+    const questionText = uniq([
+      ...chats.flatMap((c) => chatQuestions.get(str(c.r.sid)) ?? []),
+      ...leads.flatMap((l) => askedInLead(l.r.message)),
+      ...qs.map((q) => str(q.r.message).split("\nFrom:")[0].trim()),
+    ]);
+    const fromLine = qs.map((q) => str(q.r.message).split("\nFrom:")[1] ?? "").find(Boolean) ?? "";
+    const lastAt = Math.max(...g.map((i) => i.at), ...chats.map((c) => Number(c.r.last_at) || 0));
+    const withSource = [...leads, ...qs].find((i) => parseAttribution(i.r.attribution)?.touch);
+    const id = leads[0] ? `TYRONE-LEAD-${leads[0].r.id}` : chats[0] ? `TYRONE-CHAT-${chats[0].r.sid}` : `TYRONE-Q-${qs[0].r.id}`;
+    return [
+      id, via("tyrone-chat"),
+      first([...leads.map((l) => l.r.name), ...chats.map((c) => c.r.name), fromLine.split("·")[0]]),
+      first([...leads.map((l) => l.r.email), ...chats.map((c) => c.r.email), ...leads.map((l) => typed(l.r.message).email), typed(fromLine).email]),
+      first([...leads.map((l) => l.r.phone), ...chats.map((c) => c.r.phone), ...leads.map((l) => typed(l.r.message).phone), typed(fromLine).phone]),
+      when(g[0].at), when(lastAt), leads.length, leads.map((l) => l.r.id).join("; "),
+      chats.length, chats.map((c) => c.r.sid).join("; "),
+      questionText.length, first([...chats.map((c) => c.r.first_question), questionText[0]]), cap(questionText.join(" | ")),
+      uniq(qs.map((q) => q.r.product_name)).join("; "), sum(chats, "product_clicks"), sum(chats, "add_to_cart"), sum(chats, "whatsapp"),
+      cap(uniq(leads.map((l) => l.r.message)).join(" | ")), uniq(leads.map((l) => l.r.notes)).join(" | "),
+      g.some((i) => Number(i.r.test)) ? "Yes" : "",
+      withSource ? (withSource.kind === "lead" ? `Lead ${withSource.r.id}` : `Question ${withSource.r.id}`) : "",
+      ...sourceCols(withSource?.r.attribution),
     ];
   }));
 }
@@ -307,7 +376,7 @@ const BUILDERS: Record<Dataset, (o: ExportOpts) => Promise<string>> = {
   "whatsapp-quote": (o) => leadCard("whatsapp-quote", o),
   "product-enquiry-whatsapp": (o) => leadCard("product-enquiry-whatsapp", o),
   "whatsapp-chat": (o) => leadCard("whatsapp-chat", o),
-  "tyrone-chat": (o) => leadCard("tyrone-chat", o),
+  "tyrone-chat": tyronePeople,
   "tyrone-conversations": tyroneConversations,
   "tyrone-questions": (o) => enquiryCard("tyrone-questions", o),
   "whatsapp-taps": (o) => enquiryCard("whatsapp-taps", o),

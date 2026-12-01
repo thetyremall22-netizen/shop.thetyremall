@@ -76,9 +76,8 @@ export function DataExportPanel({ items }: { items: ExportItem[] }) {
         </div>
       ))}
       <p className="mt-3 text-xs text-muted">
-        The three Tyrone files describe the same chats in different ways: <b>Tyrone chat</b> is the people who left details (use this one for a CRM),
-        <b> Tyrone conversations</b> is one row per chat session, and <b>Tyrone questions</b> is every question typed. They are linked by the
-        \u201cTyrone conversation ID\u201d / \u201cTyrone chat lead ID\u201d columns.
+        <b>Tyrone chat</b> has one row per person (everyone who left details while chatting to Tyrone), with all their chats and questions in that row.
+        Per-session and per-question Tyrone files are on the Leads &amp; Enquiries and Tyrone conversations pages, for analysis only.
       </p>
       <p className="mt-3 text-xs text-muted">These files contain customer names, emails and phone numbers. Keep them private, and delete them when you are done. Each download is recorded in the admin history.</p>
     </section>

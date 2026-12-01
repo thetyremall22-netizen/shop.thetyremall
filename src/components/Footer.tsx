@@ -91,7 +91,9 @@ export async function Footer() {
           </ul>
         </div>
 
-        <div>
+        {/* data-float-avoid: on phones a floating chat button fades out while it would sit
+            on top of this address / email / hours text (useFloatLift). */}
+        <div data-float-avoid>
           <h4 className="eyebrow mb-3">Visit us</h4>
           <p className="text-sm text-muted">
             <Pin width={13} height={13} className="mr-1 inline text-volt" />

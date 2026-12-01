@@ -715,7 +715,8 @@ export function Tyrone() {
       {!waOpen && (
         <button
           onClick={() => { setWaOpen(true); setOpen(false); }}
-          className="fixed bottom-[calc(1rem+var(--float-lift,0px))] left-4 z-50 grid size-12 sm:bottom-[calc(1.75rem+var(--float-lift,0px))] sm:left-6 place-items-center rounded-full bg-[#25D366] text-black shadow-xl shadow-black/40 ring-1 ring-black/10 transition-transform hover:scale-105"
+          data-float-btn
+          className="fixed bottom-[calc(1rem+var(--float-lift,0px))] left-4 z-50 grid size-12 sm:bottom-[calc(1.75rem+var(--float-lift,0px))] sm:left-6 place-items-center rounded-full bg-[#25D366] text-black shadow-xl shadow-black/40 ring-1 ring-black/10 transition-[transform,opacity] duration-200 hover:scale-105"
           aria-label="WhatsApp / get a quote"
         >
           <WhatsApp width={26} height={26} />
@@ -724,7 +725,8 @@ export function Tyrone() {
       {!open && (
         <button
           onClick={() => { setOpen(true); setWaOpen(false); }}
-          className={`btn-chrome fixed bottom-[calc(1rem+var(--float-lift,0px))] z-50 flex items-center gap-2 rounded-full py-2 pl-2 pr-4 shadow-xl shadow-black/40 transition-[right,transform] duration-300 hover:scale-105 sm:bottom-[calc(1.75rem+var(--float-lift,0px))] ${drawerOpen ? "right-4 max-sm:hidden sm:right-[calc(28rem+1rem)]" : "right-4 sm:right-6"}`}
+          data-float-btn
+          className={`btn-chrome fixed bottom-[calc(1rem+var(--float-lift,0px))] z-50 flex items-center gap-2 rounded-full py-2 pl-2 pr-4 shadow-xl shadow-black/40 transition-[right,transform,opacity] duration-300 hover:scale-105 sm:bottom-[calc(1.75rem+var(--float-lift,0px))] ${drawerOpen ? "right-4 max-sm:hidden sm:right-[calc(28rem+1rem)]" : "right-4 sm:right-6"}`}
           aria-label="Let the AI Tyre Guy help you"
         >
           <span className="relative grid size-8 place-items-center rounded-full bg-ink text-volt">

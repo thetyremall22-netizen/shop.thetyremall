@@ -8,6 +8,8 @@ import { useEffect } from "react";
  * When that line scrolls into view, sets `--float-lift` on <html> to how far it
  * reaches up into the screen (plus a small gap), so the buttons ride up and
  * stop just above it. 0px the rest of the time.
+ * On phones a button that would still sit on the footer's "Visit us" contact
+ * text gets `data-covered`, which fades it out (see globals.css).
  */
 export function useFloatLift(): void {
   useEffect(() => {
@@ -29,6 +31,29 @@ export function useFloatLift(): void {
         last = lift;
         root.style.setProperty("--float-lift", `${lift}px`);
       }
+      // Phones: the footer stacks into one column, so there's no clear space for
+      // the buttons above the payment strip. A button that would sit on top of
+      // the "Visit us" address / email / hours text fades out until it's clear.
+      const avoid = document.querySelector<HTMLElement>("[data-float-avoid]");
+      const phone = window.innerWidth < 640;
+      const lines: DOMRect[] = [];
+      if (phone && avoid && lift > 0) {
+        // Measure the text itself (each line), not the full-width block boxes,
+        // so a button beside a short line isn't hidden for nothing.
+        const range = document.createRange();
+        const walk = document.createTreeWalker(avoid, NodeFilter.SHOW_TEXT);
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+          if (!n.textContent?.trim()) continue;
+          range.selectNodeContents(n);
+          for (const r of range.getClientRects()) if (r.width > 0 && r.height > 0) lines.push(r);
+        }
+      }
+      document.querySelectorAll<HTMLElement>("[data-float-btn]").forEach((btn) => {
+        const b = btn.getBoundingClientRect();
+        const covers = lines.some((r) => r.left < b.right + 4 && r.right > b.left - 4 && r.top < b.bottom + 4 && r.bottom > b.top - 4);
+        if (covers) btn.setAttribute("data-covered", "");
+        else btn.removeAttribute("data-covered");
+      });
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };
     measure();
@@ -39,6 +64,7 @@ export function useFloatLift(): void {
       window.removeEventListener("resize", schedule);
       if (frame) cancelAnimationFrame(frame);
       root.style.removeProperty("--float-lift");
+      document.querySelectorAll("[data-float-btn][data-covered]").forEach((b) => b.removeAttribute("data-covered"));
     };
   }, []);
 }

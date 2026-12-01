@@ -894,3 +894,10 @@ body::before {
 
 /* Cookie notice: hidden before the first paint for visitors who already answered (see CookieConsent). */
 html[data-consent] .cookie-consent { display: none; }
+
+/* Floating chat buttons: faded out on phones while they'd cover the footer's
+   contact text (set by useFloatLift). */
+[data-float-btn][data-covered] {
+  opacity: 0;
+  pointer-events: none;
+}

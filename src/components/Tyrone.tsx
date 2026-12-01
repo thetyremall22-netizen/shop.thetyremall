@@ -19,6 +19,7 @@ import { useCart } from "@/lib/cart";
 import type { VehicleRecord } from "./VehicleSizeChoice";
 import { canBuyNow } from "./GeoNotice";
 import { trackTyrone } from "@/lib/tyrone-track";
+import { useFloatLift } from "@/lib/use-float-lift";
 
 interface TyroneProduct {
   name: string;
@@ -290,6 +291,7 @@ function isBareSize(t: string): boolean {
 
 export function Tyrone() {
   const router = useRouter();
+  useFloatLift(); // chat buttons stop above the footer's last line
   const [open, setOpen] = useState(false);
   const [waOpen, setWaOpen] = useState(false);
   const { drawerOpen } = useCart(); // cart side-drawer — slide the dock clear of it
@@ -713,7 +715,7 @@ export function Tyrone() {
       {!waOpen && (
         <button
           onClick={() => { setWaOpen(true); setOpen(false); }}
-          className="fixed bottom-4 left-4 z-50 grid size-12 place-items-center rounded-full bg-[#25D366] text-black shadow-xl shadow-black/40 ring-1 ring-black/10 transition-transform hover:scale-105"
+          className="fixed bottom-[calc(1rem+var(--float-lift,0px))] left-4 z-50 grid size-12 sm:bottom-[calc(1.75rem+var(--float-lift,0px))] sm:left-6 place-items-center rounded-full bg-[#25D366] text-black shadow-xl shadow-black/40 ring-1 ring-black/10 transition-transform hover:scale-105"
           aria-label="WhatsApp / get a quote"
         >
           <WhatsApp width={26} height={26} />
@@ -722,7 +724,7 @@ export function Tyrone() {
       {!open && (
         <button
           onClick={() => { setOpen(true); setWaOpen(false); }}
-          className={`btn-chrome fixed bottom-4 z-50 flex items-center gap-2 rounded-full py-2 pl-2 pr-4 shadow-xl shadow-black/40 transition-all duration-300 hover:scale-105 ${drawerOpen ? "right-4 max-sm:hidden sm:right-[calc(28rem+1rem)]" : "right-4"}`}
+          className={`btn-chrome fixed bottom-[calc(1rem+var(--float-lift,0px))] z-50 flex items-center gap-2 rounded-full py-2 pl-2 pr-4 shadow-xl shadow-black/40 transition-[right,transform] duration-300 hover:scale-105 sm:bottom-[calc(1.75rem+var(--float-lift,0px))] ${drawerOpen ? "right-4 max-sm:hidden sm:right-[calc(28rem+1rem)]" : "right-4 sm:right-6"}`}
           aria-label="Let the AI Tyre Guy help you"
         >
           <span className="relative grid size-8 place-items-center rounded-full bg-ink text-volt">

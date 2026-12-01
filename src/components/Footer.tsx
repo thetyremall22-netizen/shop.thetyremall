@@ -105,7 +105,9 @@ export async function Footer() {
       </div>
 
       {/* accepted payments */}
-      <div className="border-t border-line">
+      {/* data-float-stop: the floating chat buttons stop just above this strip (useFloatLift),
+          so they never cover the payment logos or the copyright / credit line. */}
+      <div className="border-t border-line" data-float-stop>
         <div className="container-x flex flex-col items-center gap-3 py-6">
           <span className="eyebrow">Secure payment &amp; buy-now-pay-later</span>
           <div className="w-full max-w-3xl rounded-xl bg-white p-3">

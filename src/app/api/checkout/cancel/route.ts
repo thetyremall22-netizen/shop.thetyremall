@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getOrder, updateOrder } from "@/lib/orders";
 import { sendOrderCancelled } from "@/lib/email";
 import { isConfigured as payfastReady } from "@/lib/payfast";
+import { applyProcessingFee } from "@/lib/processing-fee";
+import { feeRuleFor } from "@/lib/payment-fees";
 
 // The customer came back from the payment page without paying (the gateway's
 // cancel / not-approved return link). Cancels an order that never completed
@@ -26,10 +28,15 @@ export async function POST(req: NextRequest) {
   }
   const fresh = await getOrder(id);
   const canSwitch = happypay && !!fresh && ["pending", "cancelled", "failed"].includes(fresh.status) && (await payfastReady());
+  // What paying with PayFast would cost (its processing fee in place of HappyPay's).
+  const asPayfast = canSwitch && fresh ? applyProcessingFee(fresh.totals, await feeRuleFor("payfast").catch(() => null)) : null;
   return NextResponse.json({
     ok: true,
     method: order.paymentMethod,
     canSwitch,
-    ...(canSwitch && fresh ? { reference: fresh.reference, total: fresh.totals.total } : {}),
+    ...(canSwitch && fresh && asPayfast ? {
+      reference: fresh.reference, total: asPayfast.total,
+      ...(asPayfast.processingFee ? { fee: asPayfast.processingFee, feeLabel: asPayfast.processingFeeLabel } : {}),
+    } : {}),
   });
 }

@@ -5,6 +5,7 @@ import { getSettingsFresh } from "@/lib/settings";
 import { listBackups } from "@/lib/db-backup";
 import { DataExportPanel } from "@/components/admin/DataExportPanel";
 import { DATASETS } from "@/lib/data-export";
+import Link from "next/link";
 
 export const instant = false;
 
@@ -20,6 +21,11 @@ export default async function AdminSettings() {
       <h1 className="font-display text-3xl">Settings</h1>
       <p className="mt-1 text-sm text-muted">Site identity, contact details, hours and commerce rules — these drive the storefront (footer, contact points, delivery/VAT). Changes go live within a few seconds.</p>
       <div className="mt-6 max-w-3xl">
+        {/* Processing fees live with the gateways on the Payments page. */}
+        <Link href="/admin/payments" className="card mb-6 block p-4 text-sm hover:border-volt">
+          <span className="font-display text-base text-fg">Payment processing fees →</span>
+          <span className="mt-0.5 block text-muted">Switch PayFast, Peach Payments and HappyPay fees on or off for customers, and set each gateway&apos;s percentage, on the Payments page.</span>
+        </Link>
         <SettingsForm initial={settings} />
 
         <DataExportPanel items={Object.entries(DATASETS).filter(([, d]) => d.zip).map(([key, d]) => ({ key, label: d.label, desc: d.desc, group: d.group }))} />

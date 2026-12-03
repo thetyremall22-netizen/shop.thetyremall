@@ -5,6 +5,8 @@ import { useEffect, useRef } from "react";
 import { trackViewCart } from "@/lib/ecommerce-tracking";
 import Image from "next/image";
 import { useCart } from "@/lib/cart";
+import { processingFee } from "@/lib/processing-fee";
+import { usePaymentFees, feeGatewayNames } from "@/lib/use-payment-fees";
 import { formatPrice } from "@/lib/format";
 import { CartLineSaving } from "@/components/CartLineSaving";
 import { FITMENT_CENTRES, STANDARD_DELIVERY_FEE } from "@/lib/shop-config";
@@ -13,6 +15,7 @@ import { NotAvailableNotice, useCanBuy } from "@/components/GeoNotice";
 
 export default function CartPage() {
   const { items, totals, setQty, remove, toggleHazard, deliveryMethod, setDelivery, fitmentStoreId, setFitment } = useCart();
+  const fees = usePaymentFees();
   // Google Analytics: cart viewed (once per visit, after the saved cart has loaded).
   const viewed = useRef(false);
   useEffect(() => {
@@ -131,7 +134,10 @@ export default function CartPage() {
               <span className="font-bold">Total</span>
               <span className="font-display text-2xl text-volt">{formatPrice(totals.total)}</span>
             </div>
-            <div className="mt-1 text-right text-xs text-pay">or 3× {formatPrice(Math.round(totals.total / 3))} with HappyPay</div>
+            <div className="mt-1 text-right text-xs text-pay">or 3× {formatPrice(Math.round((totals.total + processingFee(totals.total, fees.happypay)) / 3))} with HappyPay</div>
+            {feeGatewayNames(fees) && (
+              <p className="mt-2 text-right text-xs text-muted">Payments by {feeGatewayNames(fees)} carry a small processing fee, shown at checkout before you pay.</p>
+            )}
 
             {canBuy
               ? <Link href="/checkout" className="btn btn-volt mt-5 w-full py-3.5 text-base"><Bolt width={18} height={18} /> Checkout</Link>

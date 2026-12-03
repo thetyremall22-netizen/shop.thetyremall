@@ -40,6 +40,7 @@ export const LEGAL = {
       "paras": [
         "Placing an order on our website constitutes an \"offer to purchase\". A binding sale occurs only once we issue a written/email confirmation.",
         "Payment must be made via the approved methods displayed at checkout (e.g., credit/debit card, EFT, instant payment gateways).",
+        "Payments made through PayFast, Peach Payments or HappyPay may carry a processing fee charged by the payment provider. Where it applies, the fee is a percentage of the full order total (including delivery and any extra services, after specials and coupons) and is shown as a separate line at checkout before you pay.",
         "Orders not paid within 7 calendar days may be automatically cancelled.",
         "We do not accept cash deposits, cheques, or foreign currency transfers unless expressly agreed."
       ]
@@ -69,7 +70,8 @@ export const LEGAL = {
         "Refunds will exclude courier/handling fees and will be processed within 15 business days.",
         "If goods are defective due to a manufacturing fault, you must notify us in writing within 7 days of delivery and return the tyres (at your cost) for inspection.",
         "If the defect is confirmed, we will repair, replace, or refund in line with the Consumer Protection Act (CPA).",
-        "Refunds will be made via the original method of payment only."
+        "Refunds will be made via the original method of payment only.",
+        "The payment processing fee is not refundable, except where we cancel your order, where the goods are defective, or where you cancel within the cooling-off period. In those cases it is refunded together with the rest of your payment."
       ]
     },
     {

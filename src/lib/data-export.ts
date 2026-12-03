@@ -137,7 +137,7 @@ async function orders(o: ExportOpts): Promise<string> {
     "Record ID", "Came in via", "Order no.", "Order ID", "Date", "Status", "Paid", "Payment method", "PayFast payment ID", "Refunded",
     "First name", "Last name", "Email", "Phone", "Delivery or fitment", "Street", "Suburb", "City", "Province", "Postal code", "Fitment store", "Fitment date",
     "Items", "Brands", "Tyre qty", "Item count", "Subtotal (R)", "Set discount (R)", "Deal discount (R)", "Deals", "Coupon code", "Coupon discount (R)",
-    "Road hazard (R)", "Alignment (R)", "Balancing (R)", "Delivery fee (R)", "Free delivery", "Order total (R)", "Test order", "Last updated",
+    "Road hazard (R)", "Alignment (R)", "Balancing (R)", "Delivery fee (R)", "Free delivery", "Processing fee (R)", "Order total (R)", "Test order", "Last updated",
     ...SOURCE_HEAD,
   ];
   const out = list.map((r) => {
@@ -152,7 +152,7 @@ async function orders(o: ExportOpts): Promise<string> {
       c.firstName, c.lastName, c.email, c.phone, d.method === "delivery" ? "Delivery" : d.method ? "Fitment / collect" : "", d.address?.street, d.address?.suburb, d.address?.city, d.address?.province, d.address?.postalCode, d.fitmentStore, d.fitmentDate,
       items.map((i) => `${i.qty ?? 1}x ${i.name ?? ""}${i.sku ? ` (${i.sku})` : ""}`).join("; "), [...new Set(items.map((i) => i.brand).filter(Boolean))].join("; "),
       t.tyreQty, t.itemCount, rand(t.subtotal), rand(t.setDiscount), rand(t.dealDiscount ?? 0), deals.map((x) => `${x.label ?? ""}: ${x.name ?? ""} (\u2212R${rand(x.amount)})`).join("; "),
-      t.couponCode, rand(t.couponDiscount ?? 0), rand(t.hazardTotal), rand(t.alignmentTotal), rand(t.balanceTotal), rand(t.delivery), Boolean(t.freeDelivery), rand(t.total),
+      t.couponCode, rand(t.couponDiscount ?? 0), rand(t.hazardTotal), rand(t.alignmentTotal), rand(t.balanceTotal), rand(t.delivery), Boolean(t.freeDelivery), rand(t.processingFee ?? 0), rand(t.total),
       Number(r.test) ? "Yes" : "", when(r.updated_at),
       ...sourceCols(r.attribution),
     ];

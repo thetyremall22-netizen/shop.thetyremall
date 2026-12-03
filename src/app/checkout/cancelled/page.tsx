@@ -10,7 +10,7 @@ import { Close } from "@/components/icons";
 // application wasn't finished), a pop-up offers to pay for the SAME order with
 // PayFast instead (card / Instant EFT), straight from here.
 
-interface CancelInfo { method?: string; canSwitch?: boolean; reference?: string; total?: number }
+interface CancelInfo { method?: string; canSwitch?: boolean; reference?: string; total?: number; fee?: number; feeLabel?: string }
 
 const zar = (c: number) => "R" + (c / 100).toLocaleString("en-ZA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -94,6 +94,7 @@ function CancelledInner() {
             {info.reference && info.total != null && (
               <p className="mt-3 rounded-lg border border-line bg-surface px-3 py-2 text-sm">
                 Order <b className="text-fg">{info.reference}</b> · <b className="text-volt">{zar(info.total)}</b>
+                {info.fee ? <span className="mt-0.5 block text-xs text-muted">Includes {info.feeLabel || "processing fee"} of {zar(info.fee)}</span> : null}
               </p>
             )}
             <button onClick={payWithPayfast} disabled={busy} className="btn btn-volt mt-5 h-11 w-full justify-center">

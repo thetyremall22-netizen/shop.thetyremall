@@ -3,6 +3,8 @@ import { getOrder, updateOrder } from "@/lib/orders";
 import { buildPaymentFields, payfastProcessUrl, isConfigured } from "@/lib/payfast";
 import { cancelReasonsById } from "@/lib/cancel-reasons";
 import { markPayfastSwitch } from "@/lib/order-payment";
+import { applyProcessingFee } from "@/lib/processing-fee";
+import { feeRuleFor } from "@/lib/payment-fees";
 
 // HappyPay didn't approve (or the application wasn't finished): the customer
 // chose to pay for the SAME order with PayFast instead. The order keeps its
@@ -24,9 +26,11 @@ export async function POST(req: NextRequest) {
   }
   if (!(await isConfigured())) return NextResponse.json({ error: "Card payments aren't available right now." }, { status: 503 });
 
-  await updateOrder(id, { paymentMethod: "payfast", status: "pending" }, {
+  // Swap any HappyPay processing fee for PayFast's (same as the pop-up showed).
+  const totals = applyProcessingFee(order.totals, await feeRuleFor("payfast").catch(() => null));
+  await updateOrder(id, { paymentMethod: "payfast", status: "pending", totals }, {
     actor: "Customer (website)",
-    note: "HappyPay didn't approve, so the customer chose to pay for this order with PayFast instead",
+    note: `HappyPay didn't approve, so the customer chose to pay for this order with PayFast instead${totals.total !== order.totals.total ? ` (total R${(order.totals.total / 100).toFixed(2)} → R${(totals.total / 100).toFixed(2)} with the PayFast processing fee)` : ""}`,
   });
   await markPayfastSwitch(id); // the 1-hour PayFast hold starts now, not when the order was placed
 
@@ -39,7 +43,7 @@ export async function POST(req: NextRequest) {
 
   const fields = await buildPaymentFields({
     mPaymentId: id,
-    amount: order.totals.total / 100,
+    amount: totals.total / 100,
     itemName: `The Tyre Mall order ${order.reference}`,
     itemDescription: order.items.map((l) => `${l.name}${l.qty > 1 ? ` x${l.qty}` : ""}`).join(", "),
     nameFirst: order.customer.firstName,
@@ -51,5 +55,5 @@ export async function POST(req: NextRequest) {
     notifyUrl: `${origin}/api/payfast/notify`,
     customStr1: id,
   });
-  return NextResponse.json({ processUrl: await payfastProcessUrl(), fields, reference: order.reference, total: order.totals.total });
+  return NextResponse.json({ processUrl: await payfastProcessUrl(), fields, reference: order.reference, total: totals.total });
 }

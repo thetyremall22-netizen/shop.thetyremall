@@ -88,6 +88,7 @@ export default async function MyOrder({ params }: { params: Promise<{ ref: strin
             {n(t.balanceTotal) > 0 && <Row k="Balancing" v={formatPrice(n(t.balanceTotal))} />}
             {t.delivery !== undefined && <Row k="Delivery" v={t.freeDelivery || n(t.delivery) === 0 ? "Free" : formatPrice(n(t.delivery))} />}
             {n(t.couponDiscount) > 0 && <Row k={`Coupon ${t.couponCode ?? ""}`} v={`−${formatPrice(n(t.couponDiscount))}`} />}
+            {n(t.processingFee) > 0 && <Row k={t.processingFeeLabel || "Processing fee"} v={formatPrice(n(t.processingFee))} />}
             <Row k="Total" v={formatPrice(n(t.total))} strong />
             <p className="pt-2 text-xs text-muted">Paid with {PAYMENT[o.paymentMethod] ?? o.paymentMethod}</p>
           </section>

@@ -13,6 +13,8 @@ import { FITMENT_CENTRES, PAYMENT_METHODS } from "@/lib/shop-config";
 import { Check, Truck, Pin, Shield, Bolt } from "@/components/icons";
 import { trackTyrone } from "@/lib/tyrone-track";
 import { trackBeginCheckout, trackAddPaymentInfo, savePendingPurchase } from "@/lib/ecommerce-tracking";
+import { processingFee } from "@/lib/processing-fee";
+import { usePaymentFees } from "@/lib/use-payment-fees";
 
 export default function CheckoutPage() {
   const { items, totals, deliveryMethod, fitmentStoreId, fitmentDate } = useCart();
@@ -25,7 +27,13 @@ export default function CheckoutPage() {
   const [couponBusy, setCouponBusy] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const centre = FITMENT_CENTRES.find((f) => f.id === fitmentStoreId) ?? FITMENT_CENTRES[0];
-  const payTotal = Math.max(0, totals.total - (coupon?.discount ?? 0));
+  const baseTotal = Math.max(0, totals.total - (coupon?.discount ?? 0));
+  // Processing fees switched on in Admin → Payments, shown once a gateway is
+  // chosen. Display only: the server works out the amount actually charged.
+  const fees = usePaymentFees();
+  const feeRule = baseTotal > 0 ? fees[payment] : undefined;
+  const fee = processingFee(baseTotal, feeRule);
+  const payTotal = baseTotal + fee;
 
   // Google Analytics / Ads: "checkout started", once the cart has loaded.
   const checkoutTracked = useRef(false);
@@ -180,7 +188,7 @@ export default function CheckoutPage() {
       // Remember what was ordered, so the thank-you page can report the sale to
       // Google Ads / Analytics once the payment is confirmed.
       if (data.reference) {
-        trackAddPaymentInfo(items, payTotal, payment);
+        trackAddPaymentInfo(items, baseTotal, payment); // without the processing fee
         savePendingPurchase({
           ref: String(data.reference), items,
           email: body.customer.email, phone: body.customer.phone, firstName: body.customer.firstName, lastName: body.customer.lastName,
@@ -319,6 +327,9 @@ export default function CheckoutPage() {
                       {!m.live && <span className="text-[10px] font-bold uppercase tracking-wide text-muted">coming soon</span>}
                     </span>
                     <span className="text-sm text-muted">{m.blurb}</span>
+                    {fees[m.id] && baseTotal > 0 && (
+                      <span className="mt-1 block text-xs text-muted">+ small processing fee of {formatPrice(processingFee(baseTotal, fees[m.id]))}</span>
+                    )}
                   </span>
                   {m.id === "happypay" && <Bolt width={18} height={18} className="text-pay" />}
                 </button>
@@ -381,6 +392,7 @@ export default function CheckoutPage() {
                 highlight={totals.delivery === 0}
               />
               {coupon && <SumRow label={`Coupon ${coupon.code}`} value={`−${formatPrice(coupon.discount)}`} highlight />}
+              {fee > 0 && <SumRow label={feeRule?.label || "Processing fee"} value={formatPrice(fee)} />}
             </dl>
 
             {/* Coupon code */}

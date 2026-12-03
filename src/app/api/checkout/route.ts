@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { isAdmin } from "@/lib/admin-auth";
 import { getProduct } from "@/lib/catalogue";
 import { computeTotals, type LineItem } from "@/lib/totals";
+import { applyProcessingFee } from "@/lib/processing-fee";
+import { feeRuleFor } from "@/lib/payment-fees";
 import { saveOrder, nextReference, setOrderAttribution, type Order } from "@/lib/orders";
 import { sanitizeAttribution, deviceFromUA } from "@/lib/attribution";
 import { buildPaymentFields, payfastProcessUrl, isConfigured, isSandbox } from "@/lib/payfast";
@@ -104,7 +106,9 @@ export async function POST(req: NextRequest) {
     if (cr.valid && cr.discount && cr.code) coupon = { code: cr.code, discount: cr.discount };
   }
 
-  const totals = computeTotals(lines, method, coupon, deals);
+  // Processing fee for the chosen gateway (Admin → Payments), on the whole
+  // amount after specials and coupons. None while that gateway's switch is off.
+  const totals = applyProcessingFee(computeTotals(lines, method, coupon, deals), await feeRuleFor(paymentMethod).catch(() => null));
 
   // Order persistence is best-effort: if the database isn't available yet
   // (e.g. before Turso is connected on Vercel) we still let the customer pay —

@@ -41,6 +41,12 @@ export interface OrderTotals {
   freeDelivery: boolean;
   couponCode?: string;
   couponDiscount: number;
+  /** Payment processing fee passed on to the customer (see lib/processing-fee),
+   *  already included in `total`. Absent = none (and on every older order). */
+  processingFee?: number;
+  processingFeeLabel?: string;
+  processingFeePercent?: number;
+  processingFeeFixed?: number;
   total: number;
 }
 

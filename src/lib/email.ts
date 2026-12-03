@@ -333,6 +333,7 @@ function itemsTable(o: Order, showSku = false): string {
     ${t.hazardTotal ? line("Road hazard cover", zar(t.hazardTotal)) : ""}
     ${t.couponDiscount ? line(`Coupon ${t.couponCode ?? ""}`, `&minus;${zar(t.couponDiscount)}`) : ""}
     ${line("Delivery", t.delivery === 0 ? "FREE" : zar(t.delivery))}
+    ${t.processingFee ? line(escapeHtml(t.processingFeeLabel || "Processing fee"), zar(t.processingFee)) : ""}
     <tr><td style="padding:10px 0 0;font-weight:800;font-size:16px">Total</td>
         <td style="padding:10px 0 0;text-align:right;font-weight:800;font-size:16px;color:${INK}">${zar(t.total)}</td></tr>
   </table>`;
@@ -503,6 +504,7 @@ async function tInvoice(o: Order, inv0: InvoiceInfo): Promise<Tmpl> {
       ${extra("Road hazard cover", t.hazardTotal)}
       ${extra(`Coupon ${escapeHtml(t.couponCode ?? "")}`, t.couponDiscount, true)}
       <tr><td colspan="3" style="padding:4px 6px;text-align:right;color:#6b7280">Delivery</td><td style="padding:4px 6px;text-align:right">${t.delivery === 0 ? "FREE" : zar(t.delivery)}</td></tr>
+      ${extra(escapeHtml(t.processingFeeLabel || "Processing fee"), t.processingFee ?? 0)}
       <tr><td colspan="3" style="padding:10px 6px 4px;text-align:right;font-weight:800;font-size:15px">Total${st.commerce.vatIncluded ? " (incl. VAT)" : ""}</td><td style="padding:10px 6px 4px;text-align:right;font-weight:800;font-size:15px">${zar(st.commerce.vatIncluded ? t.total : t.total + vat)}</td></tr>
       ${vat ? `<tr><td colspan="3" style="padding:2px 6px;text-align:right;color:#6b7280">VAT @ ${vatRate}%${st.commerce.vatIncluded ? " included" : ""}</td><td style="padding:2px 6px;text-align:right;color:#6b7280">${zar(vat)}</td></tr>` : ""}
       ${o.refundedAmount ? `<tr><td colspan="3" style="padding:2px 6px;text-align:right;color:#6b7280">Refunded</td><td style="padding:2px 6px;text-align:right;color:#6b7280">&minus;${zar(o.refundedAmount)}</td></tr>` : ""}

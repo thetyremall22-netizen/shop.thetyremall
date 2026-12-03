@@ -138,8 +138,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       delivery: pick("delivery"),
       total: 0,
     };
+    // Processing fee: kept (staff can change or zero it); dropped from the order when 0.
+    const fee = pick("processingFee");
+    if (fee > 0) totals.processingFee = fee;
+    else { delete totals.processingFee; delete totals.processingFeeLabel; delete totals.processingFeePercent; delete totals.processingFeeFixed; }
     totals.freeDelivery = totals.delivery === 0;
-    totals.total = Math.max(0, subtotal - totals.setDiscount - (totals.dealDiscount ?? 0) + totals.alignmentTotal + totals.balanceTotal + totals.hazardTotal - totals.couponDiscount + totals.delivery);
+    totals.total = Math.max(0, subtotal - totals.setDiscount - (totals.dealDiscount ?? 0) + totals.alignmentTotal + totals.balanceTotal + totals.hazardTotal - totals.couponDiscount + totals.delivery + (totals.processingFee ?? 0));
 
     const describe = (list: LineItem[]) => list.map((i) => `${i.qty}× ${i.name}${i.sku ? ` [${i.sku}]` : ""} @ R${(i.price / 100).toFixed(2)}`).join("; ");
     const beforeTxt = describe(current.items) + ` | total R${(current.totals.total / 100).toFixed(2)}`;

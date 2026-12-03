@@ -145,7 +145,7 @@ export function OrderCustomerEditor({ id, customer, delivery, canEdit }: { id: s
 // ---- items + totals -----------------------------------------------------------
 
 interface Item { slug: string; name: string; sku?: string; qty: number; price: number; type?: string; alignment?: boolean; balanceQty?: number; roadHazard?: boolean }
-interface Totals { subtotal: number; setDiscount: number; dealDiscount?: number; alignmentTotal: number; balanceTotal: number; hazardTotal: number; couponDiscount: number; couponCode?: string; delivery: number; total: number }
+interface Totals { subtotal: number; setDiscount: number; dealDiscount?: number; alignmentTotal: number; balanceTotal: number; hazardTotal: number; couponDiscount: number; couponCode?: string; delivery: number; processingFee?: number; processingFeeLabel?: string; total: number }
 interface SearchHit { name: string; slug: string; price: number; size?: string; brand?: string }
 
 const TOTAL_FIELDS: { k: keyof Totals; label: string; minus?: boolean }[] = [
@@ -156,6 +156,7 @@ const TOTAL_FIELDS: { k: keyof Totals; label: string; minus?: boolean }[] = [
   { k: "hazardTotal", label: "Road hazard cover" },
   { k: "couponDiscount", label: "Coupon discount", minus: true },
   { k: "delivery", label: "Delivery" },
+  { k: "processingFee", label: "Processing fee" },
 ];
 const randsToCents = (v: string) => Math.max(0, Math.round((parseFloat(v.replace(",", ".")) || 0) * 100));
 const centsToRands = (c: number) => (c / 100).toFixed(2);
@@ -188,7 +189,7 @@ export function OrderItemsEditor({ id, items, totals, canEdit }: { id: string; i
   const live = rows.filter((r) => r.qty > 0);
   const subtotal = live.reduce((n, r) => n + randsToCents(r.priceR) * r.qty, 0);
   const tc = (k: keyof Totals) => randsToCents(tot[k] ?? "0");
-  const newTotal = Math.max(0, subtotal - tc("setDiscount") - tc("dealDiscount") + tc("alignmentTotal") + tc("balanceTotal") + tc("hazardTotal") - tc("couponDiscount") + tc("delivery"));
+  const newTotal = Math.max(0, subtotal - tc("setDiscount") - tc("dealDiscount") + tc("alignmentTotal") + tc("balanceTotal") + tc("hazardTotal") - tc("couponDiscount") + tc("delivery") + tc("processingFee"));
 
   const line = (i: Item) => `${i.qty}× ${i.name} @ ${zar(i.price)}`;
   const changes: { label: string; from: string; to: string }[] = [];
@@ -242,7 +243,7 @@ export function OrderItemsEditor({ id, items, totals, canEdit }: { id: string; i
           <dl className="mt-3 space-y-1 border-t border-line pt-3 text-sm">
             <div className="flex justify-between"><dt className="text-muted">Subtotal</dt><dd>{zar(totals.subtotal)}</dd></div>
             {TOTAL_FIELDS.filter((f) => (totals[f.k] as number) > 0 || f.k === "delivery").map((f) => (
-              <div key={f.k} className="flex justify-between"><dt className="text-muted">{f.label}{f.k === "couponDiscount" && totals.couponCode ? ` (${totals.couponCode})` : ""}</dt>
+              <div key={f.k} className="flex justify-between"><dt className="text-muted">{f.label}{f.k === "couponDiscount" && totals.couponCode ? ` (${totals.couponCode})` : ""}{f.k === "processingFee" && totals.processingFeeLabel ? ` (${totals.processingFeeLabel})` : ""}</dt>
                 <dd>{f.k === "delivery" && totals.delivery === 0 ? "FREE" : `${f.minus ? "−" : ""}${zar(totals[f.k] as number)}`}</dd></div>
             ))}
             <div className="flex justify-between border-t border-line pt-2 font-bold"><dt>Total</dt><dd>{zar(totals.total)}</dd></div>

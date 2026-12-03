@@ -125,6 +125,9 @@ export default async function AdminOrderDetail({ params }: { params: Promise<{ i
             return (
               <div className="card p-5">
                 <h2 className="font-display text-lg">Refund</h2>
+                {(t.processingFee ?? 0) > 0 && (
+                  <p className="mt-1 text-xs text-muted">This total includes a {t.processingFeeLabel || "processing fee"} of <span className="font-semibold text-fg">{zar(t.processingFee ?? 0)}</span>. Refund it only if Tyre Mall cancelled the order, the goods are faulty, or the customer cancelled within the cooling-off period (Terms &amp; Conditions, section 7). Otherwise leave it out of the refund.</p>
+                )}
                 {refunded > 0 && <p className="mt-1 text-sm text-muted">Refunded so far: <span className="font-semibold text-fg">{zar(refunded)}</span> of {zar(t.total)}{remaining > 0 ? ` · ${zar(remaining)} remaining` : " · fully refunded"}.</p>}
                 {canRefund
                   ? <div className="mt-3"><RefundForm id={o.id} maxRefundCents={remaining} paymentMethod={o.paymentMethod} /></div>

@@ -40,7 +40,7 @@ export const LEGAL = {
       "paras": [
         "Placing an order on our website constitutes an \"offer to purchase\". A binding sale occurs only once we issue a written/email confirmation.",
         "Payment must be made via the approved methods displayed at checkout (e.g., credit/debit card, EFT, instant payment gateways).",
-        "Payments made through PayFast, Peach Payments or HappyPay may carry a processing fee charged by the payment provider. Where it applies, the fee is a percentage of the full order total (including delivery and any extra services, after specials and coupons) and is shown as a separate line at checkout before you pay.",
+        "Payments made through our online payment providers (such as PayFast and HappyPay) may carry a processing fee charged by the payment provider. Where it applies, the fee is a percentage of the full order total (including delivery and any extra services, after specials and coupons) and is shown as a separate line at checkout before you pay.",
         "Orders not paid within 7 calendar days may be automatically cancelled.",
         "We do not accept cash deposits, cheques, or foreign currency transfers unless expressly agreed."
       ]
